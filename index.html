@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ZeroDrop</title>
+  <style>
+    :root{--bg1:#09090d;--bg2:#1b090c;--glass:rgba(24,24,32,.66);--line:rgba(255,208,0,.28);--red:#ff1e2d;--red2:#b30813;--gold:#ffd000;--txt:#f6f7fb;--mut:#a9acb8}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:22px 14px;display:grid;place-items:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--txt);background:radial-gradient(420px 260px at 88% 12%,rgba(255,30,45,.26),transparent 65%),radial-gradient(360px 240px at 14% 88%,rgba(255,208,0,.18),transparent 65%),linear-gradient(160deg,var(--bg1),var(--bg2))}
+    .c{width:100%;max-width:560px;position:relative;overflow:hidden;background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:24px;padding:24px 20px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+    .c::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--red),var(--gold),var(--red))}
+    h1{margin:0 0 18px;font-size:1.45rem;font-weight:800;background:linear-gradient(90deg,#fff,var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .drop{border:1.5px dashed rgba(255,208,0,.45);border-radius:18px;padding:20px 14px;text-align:center;background:rgba(8,8,12,.45);margin-bottom:14px}
+    input[type=file]{width:100%;color:var(--mut);font-size:.92rem}
+    button{width:100%;padding:14px 16px;border-radius:15px;border:0;cursor:pointer;font-size:1rem;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--red),var(--red2))}
+    .box{margin-top:16px;padding:14px;border-radius:16px;background:rgba(9,9,13,.68);border:1px solid rgba(255,208,0,.28);word-break:break-all;font-size:.9rem;line-height:1.6}
+    a{color:var(--gold);text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="c">
+    <h1>ZeroDrop</h1>
+    <form id="f">
+      <div class="drop"><input id="fileInput" type="file" name="file" required></div>
+      <button type="submit">رفع وتوليد رابط</button>
+    </form>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("f");
+    const input = document.getElementById("fileInput");
+    const result = document.getElementById("result");
+    const KEY = "zerodrop_items_v1";
+
+    function loadItems() {
+      try { return JSON.parse(localStorage.getItem(KEY) || "{}"); }
+      catch { return {}; }
+    }
+
+    function saveItems(data) {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    }
+
+    function renderLink(token, name) {
+      const base = location.href.split("#")[0];
+      const link = `${base}#f=${encodeURIComponent(token)}`;
+      result.innerHTML = `<div class="box"><a href="${link}" id="dl">${link}</a><div style="color:#a9acb8;font-size:.82rem;margin-top:6px">${name}</div></div>`;
+      const dl = document.getElementById("dl");
+      dl.addEventListener("click", (e) => {
+        const items = loadItems();
+        const item = items[token];
+        if (item && item.dataUrl) {
+          e.preventDefault();
+          const a = document.createElement("a");
+          a.href = item.dataUrl;
+          a.download = item.name;
+          a.click();
+        }
+      });
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const file = input.files && input.files[0];
+      if (!file) {
+        result.innerHTML = '<div class="box">لم يتم العثور على ملف</div>';
+        return;
+      }
+      const token = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const items = loadItems();
+        try {
+          items[token] = { name: file.name, dataUrl: reader.result };
+          saveItems(items);
+          renderLink(token, file.name);
+        } catch {
+          result.innerHTML = '<div class="box">الملف كبير على التخزين المحلي بالمتصفح — ارفعه في GitHub Releases وانسخ رابطه.</div>';
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const hash = location.hash || "";
+    if (hash.startsWith("#f=")) {
+      const token = decodeURIComponent(hash.slice(3));
+      const item = loadItems()[token];
+      if (item) {
+        renderLink(token, item.name);
+        const a = document.createElement("a");
+        a.href = item.dataUrl;
+        a.download = item.name;
+        a.click();
+      } else {
+        result.innerHTML = '<div class="box">الرابط غير موجود على هذا الجهاز</div>';
+      }
+    }
+  </script>
+</body>
+</html>
